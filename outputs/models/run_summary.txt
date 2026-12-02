@@ -1,0 +1,8 @@
+Parkinson disease prediction - run summary
+Dataset rows: 195
+Train n: 156, test n: 39
+Best model: K-Nearest Neighbor - test accuracy 0.9487 (37/39)
+All models (test accuracy): K-Nearest Neighbor 0.9487, Random Forest 0.9487, Support Vector Machine (linear) 0.8974, Logistic Regression 0.8974, Decision Tree 0.8974, Neural Network (MLP) 0.7692
+Majority-class test accuracy: 0.8205
+Seed: 42 (split and tuned tree); Random Forest and Decision Tree carry no seed in this notebook, so a re-run can shift their scores slightly.
+Note: the neural network runs as an sklearn MLP with the same (10, 15, 10) layer sizes, because the deep-learning framework is not installed here.
