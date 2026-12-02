@@ -1,0 +1,31 @@
+model,fold,accuracy
+Logistic Regression,1,0.7812
+Logistic Regression,2,0.9032
+Logistic Regression,3,0.9032
+Logistic Regression,4,0.871
+Logistic Regression,5,0.7742
+Support Vector Machine (linear),1,0.8125
+Support Vector Machine (linear),2,0.9677
+Support Vector Machine (linear),3,0.9032
+Support Vector Machine (linear),4,0.871
+Support Vector Machine (linear),5,0.8387
+Decision Tree,1,0.7812
+Decision Tree,2,0.9355
+Decision Tree,3,0.7742
+Decision Tree,4,0.8387
+Decision Tree,5,0.871
+Random Forest,1,0.7812
+Random Forest,2,0.9355
+Random Forest,3,0.9032
+Random Forest,4,0.9355
+Random Forest,5,0.8387
+K-Nearest Neighbor,1,0.8438
+K-Nearest Neighbor,2,0.9355
+K-Nearest Neighbor,3,0.9355
+K-Nearest Neighbor,4,0.871
+K-Nearest Neighbor,5,0.871
+Neural Network (MLP),1,0.5625
+Neural Network (MLP),2,0.7097
+Neural Network (MLP),3,0.7419
+Neural Network (MLP),4,0.7419
+Neural Network (MLP),5,0.7419
