@@ -1,263 +1,190 @@
-# Parkinson Disease Prediction from Voice Measurements
-## Complete Report
-**Notebook:** `parkinson-disease-prediction.ipynb` (94 code cells, 0 markdown cells, executed end-to-end, no errors)
-**Date of this report:** 2 December 2026
-**Seed used where the pipeline sets one:** 42
-**What changed in this build:** training and results are identical to the checked baseline — same models, same split, same seed where the baseline sets one. Only the variable names were renamed consistently throughout the notebook, and 30 EDA cells (EDA 1–30) were added. No new models were added and nothing in the training pipeline was changed. The notebook is code cells only (0 markdown cells), each EDA code cell starting with a short `print("EDA N")` line.
-**Changes made for this environment:**
-- The data file is read from the local data/ folder.
-- Correlation and skew use numeric-only mode, because the current pandas version refuses those reductions on the text name column.
-- The neural network runs as an sklearn MLPClassifier with the same (10, 15, 10) layer sizes, relu units, adam solver, batch size 100, up to 1000 epochs and early stopping with patience 10, because the deep-learning framework the baseline network uses is not installed in this environment.
-- The comparison bar chart now plots this run’s measured values instead of the fixed numbers written in the baseline file.
-- The decision-tree figure is drawn at 20x16 inches instead of 25x20, same content.
----
-## 1. Dataset and model
-| Item | Detail |
+# Parkinson's Disease Prediction from Voice Measurements
+
+## 1. Title
+
+Parkinson's Disease Prediction from Voice Measurements: Jitter, Shimmer and Nonlinear Dynamics with a Neural Network
+
+## 2. Abstract
+
+This project predicts Parkinson's disease status from 195 sustained-vowel voice recordings, each described by 22 acoustic measurements — fundamental frequency, jitter, shimmer, noise ratios and nonlinear dynamical features. 147 recordings (75.4%) are from people with Parkinson's and 48 (24.6%) from healthy controls, so a majority-class classifier already scores 0.7538. Five models are trained and compared — Logistic Regression, SVM (RBF), Random Forest, XGBoost and a multilayer perceptron (MLP) — with standardisation inside the pipelines and 5-fold stratified cross-validation on the training set only.
+
+The MLP is the best model: test accuracy **0.9487** (37/39 held-out recordings correct), precision, recall and F1 on Parkinson's all **0.9655** (28 of 29 Parkinson's recordings found), ROC-AUC **0.9862**, average precision **0.9958**, and 5-fold cross-validation accuracy **0.9038**. XGBoost ties the MLP on test accuracy and on precision/recall/F1, but loses on ROC-AUC (0.9793) and CV accuracy (0.8976), so the MLP is the best model. The nonlinear-dynamics features lead the signal: spread1 correlates 0.565 with status and PPE 0.531, and PPE is the most important Random Forest feature (0.1468).
+
+## 3. Gap
+
+Parkinson's disease changes the voice before it changes much else — vocal-fold control weakens, pitch varies, and the signal becomes noisier and less predictable. A voice recording is cheap and non-invasive, which makes it an attractive screening signal, but the standard dataset for this task is small: 195 recordings, and a test set of only 39 rows, where a single recording is 2.6% of accuracy. With so little data, a single train/test split can flatter a model, and accuracy alone hides whether the model is finding Parkinson's cases or just riding the 75.4% majority class.
+
+What was missing was a comparison that ranks models on the Parkinson's class itself — recall on Parkinson's, ROC-AUC and average precision — backed by cross-validation on the training set, and an honest statement of what a 39-row test set can and cannot prove.
+
+## 4. Innovation
+
+The contribution is a careful five-model comparison on a small voice dataset, with the tie broken on evidence rather than on a headline number:
+
+- **Five models, one protocol:** Logistic Regression, SVM (RBF), Random Forest, XGBoost and an MLP (hidden layers 32 and 16) are all trained on the same stratified 80/20 split and the same 5-fold cross-validation, so the comparison is apples-to-apples.
+- **Scaling inside the pipeline:** standardisation sits inside the Logistic Regression, SVM and MLP pipelines, fitted on training folds only — no leakage from the test set.
+- **Tie broken by ROC-AUC and CV, not by accuracy:** the MLP and XGBoost both score 0.9487 on the test set with identical precision/recall/F1. The MLP wins because its ROC-AUC is higher (0.9862 vs 0.9793) and its CV accuracy is higher (0.9038 vs 0.8976).
+- **Nonlinear dynamics over raw pitch:** the strongest signals are not the pitch values but the nonlinear features — spread1, PPE, spread2 and D2 — which measure the irregularity of the voice signal, and the report shows this both in correlations and in Random Forest importance.
+- **Honest small-data accounting:** every accuracy is reported with its test size (n = 39), the train/test gaps are shown for all five models, and the learning curve's final validation accuracy (0.9488) is reported alongside the test result.
+
+## 5. Methodology
+
+1. **Load** the local file `parkinsons.csv` (195 rows, 24 columns).
+2. **Explore** the data: column list and dtypes, missing-value counts, exact duplicates, descriptive statistics, target distribution, feature means by status, and correlations with status.
+3. **Clean:** drop the `name` column (a recording identifier, not a voice measurement), then drop exact duplicate rows (0 found, 0 removed). Missing values: 0 in total. Shape after cleaning: 195 rows × 23 columns.
+4. **Target:** `status` (1 = Parkinson's, 0 = healthy). 147 Parkinson's (75.4%), 48 healthy (24.6%). Majority-class baseline accuracy: 0.7538.
+5. **Explore relationships:** distributions of the jitter and shimmer feature groups; distributions of MDVP:Fo(Hz), MDVP:Fhi(Hz), NHR and HNR; correlation heatmap; boxplots of MDVP:Fo(Hz), PPE, spread1 and DFA by status; group means by status.
+6. **Split:** stratified 80/20 train/test split, `random_state=42` — train 156 rows (118 Parkinson's), test 39 rows (29 Parkinson's).
+7. **Train** five models: Logistic Regression (standardised, C=1.0), SVM (RBF, C=1.0, probability estimates on), Random Forest (300 trees), XGBoost (200 trees, depth 3, learning rate 0.05), MLP (standardised, hidden layers 32 and 16, `max_iter=2000`).
+8. **Validate** with 5-fold stratified cross-validation on the training set only (accuracy, ROC-AUC, recall on Parkinson's), plus a learning curve (accuracy, 5-fold, 6 training sizes).
+9. **Evaluate** on the 39 held-out test recordings: accuracy, precision, recall and F1 on Parkinson's, ROC-AUC, average precision, classification report, confusion matrix, ROC curves, Random Forest feature importance, train-vs-test accuracy gaps and a predicted-probability summary. All metrics are saved to `results_summary.csv`.
+
+## 6. Dataset
+
+The data are 195 sustained-vowel phonation recordings, each described by 22 biomedical voice measurements in five groups: fundamental frequency (MDVP:Fo(Hz), MDVP:Fhi(Hz), MDVP:Flo(Hz)), jitter — frequency variation (MDVP:Jitter(%), MDVP:Jitter(Abs), MDVP:RAP, MDVP:PPQ, Jitter:DDP), shimmer — amplitude variation (MDVP:Shimmer, MDVP:Shimmer(dB), Shimmer:APQ3, Shimmer:APQ5, MDVP:APQ, Shimmer:DDA), noise ratios (NHR, HNR), and nonlinear dynamics (RPDE, DFA, spread1, spread2, D2, PPE).
+
+| Item | Value |
 |---|---|
-| Dataset used | parkinsons.csv (195 rows, 24 columns) |
-| Models | Logistic Regression, linear SVM, Decision Tree, Random Forest (150 trees), KNN, plus an MLP neural network |
-| Train / test split | 80/20 split, seed 42; MinMax scaling fitted on the training part |
-| Target | `status` — status: 0 = healthy (48, 24.6%), 1 = Parkinson’s (147, 75.4%) |
+| Recordings | 195 |
+| Columns | 24 (22 voice features + `name` identifier + target `status`) |
+| Target | `status`: 1 = Parkinson's (147, 75.4%), 0 = healthy (48, 24.6%) |
+| Majority-class baseline accuracy | 0.7538 |
+| Missing values (total) | 0 |
+| Exact duplicate rows | 0 |
+| Features after cleaning | 22 (identifier column dropped) |
+| Train / test split | 156 / 39 (stratified, 80/20, `random_state=42`) |
+| Train Parkinson's | 118 of 156 |
+| Test Parkinson's | 29 of 39 |
 
-What the code does: Column names are lower-cased and cleaned; the name column is dropped; features are MinMax-scaled; an 80/20 split (seed 42) is used; five sklearn classifiers are trained and compared, plus a neural network; the decision tree is also tuned with a small grid search (scoring recall, 3-fold).
----
-## 2. Dataset
-| Item | Detail |
-|---|---|
-| Rows | **195** |
-| Columns | **24** |
-| Target | `status` — status: 0 = healthy (48, 24.6%), 1 = Parkinson’s (147, 75.4%) |
-| Duplicated rows | 0 |
-| Literal missing values (NaN) | **0 in total** |
-| Local copy in this repo | `data/parkinsons.csv` |
+Voice differences between the groups are large. Mean spread1 is −5.333 for Parkinson's vs −6.759 for healthy; mean PPE is 0.234 vs 0.123; mean fundamental frequency MDVP:Fo(Hz) is 145.18 Hz vs 181.94 Hz; mean HNR is 20.974 vs 24.679. The strongest correlations with status are spread1 (0.565), PPE (0.531), spread2 (0.455), MDVP:Fo(Hz) (−0.384), MDVP:Flo(Hz) (−0.380), MDVP:Shimmer (0.367), MDVP:APQ (0.364) and HNR (−0.362).
 
-Descriptive statistics (full table: `outputs/tables/dataset_summary.csv`):
-| Column | Mean | Std | Min | Median | Max |
-|---|---|---|---|---|---|
-| mdvp_fo_hz | 154.2286 | 41.3901 | 88.333 | 148.79 | 260.105 |
-| mdvp_fhi_hz | 197.1049 | 91.4915 | 102.145 | 175.829 | 592.03 |
-| mdvp_flo_hz | 116.3246 | 43.5214 | 65.476 | 104.315 | 239.17 |
-| mdvp_jitter_in_percent | 0.0062 | 0.0048 | 0.0017 | 0.0049 | 0.0332 |
-| mdvp_jitter_abs | 0.0 | 0.0 | 0.0 | 0.0 | 0.0003 |
-| mdvp_rap | 0.0033 | 0.003 | 0.0007 | 0.0025 | 0.0214 |
-| mdvp_ppq | 0.0034 | 0.0028 | 0.0009 | 0.0027 | 0.0196 |
-| jitter_ddp | 0.0099 | 0.0089 | 0.002 | 0.0075 | 0.0643 |
+![Distributions of jitter features (left) and shimmer features (right)](figures/jitter-shimmer-distributions.png)
 
----
-## 3. EDA summary — 30 cells
-The notebook contains **exactly 30 EDA code cells**, each as a code cell only (no markdown heading — the notebook has 0 markdown cells). Each EDA code cell starts with a short `print("EDA N")` line so the numbering is visible from the code alone. Every cell produces a real output (table or chart). All EDA cells work on a copy of the data (`eda_df`), so they cannot change the training data or the results.
-| # | EDA cell | Key finding |
-|---|---|---|
-| 1 | Dataset shape, columns and data types | 195 rows x 24 columns; all column types listed in outputs/tables/dtypes.csv |
-| 2 | First 10 rows | First 10 records of the file. |
-| 3 | Last 10 rows | Last 10 records of the file. |
-| 4 | Descriptive statistics | Descriptive statistics for the numeric columns. e.g. mdvp_fo_hz: mean 154.2286, min 88.333, max 260.105 |
-| 5 | Target balance | Target balance: 1: 147 (75.38%); 0: 48 (24.62%) |
-| 6 | Missing values | Literal missing values: 0 in total across all columns. |
-| 7 | Duplicates and unique values | Duplicated rows: 0. |
-| 8 | Histograms of all features | Histograms of the 22 numeric features. |
-| 9 | Boxplots and outliers (IQR rule) | Boxplots and IQR outlier counts. most outliers in nhr (19, 9.74%) |
-| 10 | Correlation matrix (numbers) | Correlation matrix of the numeric features. strongest pair mdvp_rap / jitter_ddp (r = 1.00) |
-| 11 | Correlation heatmap | Correlation heatmap of the same matrix. |
-| 12 | Feature distribution by target (1) | Distribution of mdvp_fo_hz by status. |
-| 13 | Feature distribution by target (2) | Distribution of mdvp_fhi_hz by status. |
-| 14 | Feature distribution by target (3) | Distribution of mdvp_flo_hz by status. |
-| 15 | Scatter plot by target (1) | Scatter: mdvp_fo_hz vs mdvp_fhi_hz, coloured by status. |
-| 16 | Scatter plot by target (2) | Scatter: mdvp_flo_hz vs mdvp_jitter_in_percent, coloured by status. |
-| 17 | Boxplot by target (1) | Boxplot: mdvp_fo_hz by status. |
-| 18 | Boxplot by target (2) | Boxplot: mdvp_fhi_hz by status. |
-| 19 | Group means by target | Group means by status. largest group-mean gap: mdvp_flo_hz (-38.3137) |
-| 20 | Pair relationships | Pair plot of mdvp_fo_hz, mdvp_fhi_hz, mdvp_flo_hz, mdvp_jitter_in_percent, coloured by status. |
-| 21 | Crosstab by target (1) | Crosstab of mdvp_fo_hz vs status (row percentages) with a stacked bar chart. |
-| 22 | Crosstab by target (2) | Crosstab of mdvp_fhi_hz vs status (row percentages) with a stacked bar chart. |
-| 23 | Grouped boxplots by target | Boxplots of mdvp_fo_hz, mdvp_fhi_hz, mdvp_flo_hz, mdvp_jitter_in_percent, mdvp_shimmer, hnr by status. |
-| 24 | Crosstab by target (3) | Crosstab of spread1 vs status (row percentages) with a stacked bar chart. |
-| 25 | Feature-target association, ranked | Ranked correlation of each feature with status. Strongest: spread1 +0.565, ppe +0.531, spread2 +0.455 |
-| 26 | Banded rates (1) | Target rate by mdvp_fo_hz band. highest rate in band 50-100 (1.0, n=8) |
-| 27 | Banded rates (2) | Target rate by mdvp_fhi_hz band. highest rate in band 400-500 (1.0, n=5) |
-| 28 | Banded rates (3) | Target rate by mdvp_flo_hz band. highest rate in band 50-100 (0.8315, n=89) |
-| 29 | Banded rates (4) | Target rate by spread1 band. highest rate in band -5--4 (1.0, n=34) |
-| 30 | Rates by group | Target rate by mdvp_flo_hz. highest rate: 50-100 (0.8315, n=89) |
----
-## 4. Models
-| Step | Settings |
-|---|---|
-| Model(s) | Logistic Regression, linear SVM, Decision Tree, Random Forest (150 trees), KNN, plus an MLP neural network |
-| Train / test split | 80/20 split, seed 42; MinMax scaling fitted on the training part |
-| Preprocessing | See Section 1 pipeline |
----
-## 5. Results
-All numbers below are what this project measured by running the code (test set n=39). The baseline file carries a fixed comparison chart listing 0.9487 for Random Forest and KNN. This run measured **0.9487 (37/39)** for the best model.
-The majority-class test accuracy is 0.8205, so the model beats guessing the majority class.
+![Distributions of MDVP:Fo(Hz), MDVP:Fhi(Hz), NHR and HNR](figures/frequency-noise-distributions.png)
 
-| Model | Accuracy | Precision (macro) | Recall (macro) | F1 (macro) | ROC-AUC | Test n |
-|---|---|---|---|---|---|---|
-| K-Nearest Neighbor | **0.9487** | 0.9706 | 0.8571 | 0.9015 | 0.9821 | 39 |
-| Random Forest | **0.9487** | 0.9706 | 0.8571 | 0.9015 | 0.9464 | 39 |
-| Support Vector Machine (linear) | **0.8974** | 0.9444 | 0.7143 | 0.7706 | 0.7991 | 39 |
-| Logistic Regression | **0.8974** | 0.9444 | 0.7143 | 0.7706 | 0.8527 | 39 |
-| Decision Tree | **0.8974** | 0.8259 | 0.8259 | 0.8259 | 0.8259 | 39 |
-| Neural Network (MLP) | **0.7692** | 0.4054 | 0.4688 | 0.4348 | 0.4107 | 39 |
+![Correlation heatmap of voice features](figures/correlation-heatmap.png)
 
-Full table: `outputs/tables/model_comparison.csv`.
+![Fundamental frequency and PPE by status](figures/fo-ppe-boxplots.png)
 
-Per-class results for K-Nearest Neighbor (test set, n=39):
-| Class | Precision | Recall | F1 | Support |
-|---|---|---|---|---|
-| 0 | 1.0000 | 0.7143 | 0.8333 | 7.0 |
-| 1 | 0.9412 | 1.0000 | 0.9697 | 32.0 |
+![spread1 and DFA by status](figures/spread1-dfa-boxplots.png)
 
-Full table: `outputs/tables/classification_report.csv`.
----
-## 6. Model validation
-### 6.1 5-fold cross-validation (training set)
-`StratifiedKFold(n_splits=5, shuffle=True, random_state=42)`. Full table: `outputs/tables/cv_table.csv`.
-| Model | CV mean | CV std | Fold scores |
+## 7. Results
+
+All numbers below come from the executed notebook outputs and `results_summary.csv`. Nothing is estimated or rounded beyond the four decimals shown.
+
+### Model comparison (test set, n = 39, 29 Parkinson's)
+
+| Model | Train accuracy | CV accuracy (5-fold, train only) | Test accuracy | Precision (Parkinson's) | Recall (Parkinson's) | F1 (Parkinson's) | ROC-AUC | Avg precision |
+|---|---|---|---|---|---|---|---|---|
+| MLP | 1.0000 | 0.9038 | **0.9487** | **0.9655** | **0.9655** | **0.9655** | **0.9862** | 0.9958 |
+| XGBoost | 1.0000 | 0.8976 | **0.9487** | **0.9655** | **0.9655** | **0.9655** | 0.9793 | 0.9928 |
+| Random Forest | 1.0000 | 0.8976 | 0.9231 | 0.9333 | 0.9655 | 0.9492 | 0.9707 | 0.9900 |
+| SVM (RBF) | 0.8910 | 0.8528 | 0.9231 | 0.9062 | 1.0000 | 0.9508 | 0.9552 | 0.9830 |
+| Logistic Regression | 0.8654 | 0.8208 | 0.9231 | 0.9333 | 0.9655 | 0.9492 | 0.9241 | 0.9720 |
+
+Best model: **MLP** — it ties XGBoost on test accuracy (0.9487) and on precision/recall/F1, and wins on ROC-AUC (0.9862 vs 0.9793) and CV accuracy (0.9038 vs 0.8976). The most-frequent-class dummy baseline scores **0.7538**, so the models are doing real work. SVM (RBF) is the only model with perfect Parkinson's recall (1.0000, 29 of 29 found) but at the lowest precision (0.9062).
+
+### Cross-validation (5-fold, training set only)
+
+| Model | CV accuracy | CV ROC-AUC | CV recall (Parkinson's) |
 |---|---|---|---|
-| Logistic Regression | 0.8466 | 0.0575 | 0.7812, 0.9032, 0.9032, 0.8710, 0.7742 |
-| Support Vector Machine (linear) | 0.8786 | 0.0540 | 0.8125, 0.9677, 0.9032, 0.8710, 0.8387 |
-| Decision Tree | 0.8401 | 0.0598 | 0.7812, 0.9355, 0.7742, 0.8387, 0.8710 |
-| Random Forest | 0.8788 | 0.0603 | 0.7812, 0.9355, 0.9032, 0.9355, 0.8387 |
-| K-Nearest Neighbor | 0.8914 | 0.0374 | 0.8438, 0.9355, 0.9355, 0.8710, 0.8710 |
-| Neural Network (MLP) | 0.6996 | 0.0697 | 0.5625, 0.7097, 0.7419, 0.7419, 0.7419 |
+| MLP | 0.9038 | 0.9643 | 0.9409 |
+| XGBoost | 0.8976 | 0.9572 | 0.9572 |
+| Random Forest | 0.8976 | 0.9565 | 0.9569 |
+| Logistic Regression | 0.8208 | 0.8976 | 0.9239 |
+| SVM (RBF) | 0.8528 | 0.8910 | 0.9913 |
 
-### 6.2 Confusion matrix (test set, n=39; rows = true, columns = predicted)
-| | Predicted 0 | Predicted 1 |
-|---|---|---|
-| **True 0** | **5** | 2 |
-| **True 1** | 0 | **32** |
-Chart: `outputs/figures/confusion_matrix.png`.
+### Classification report — MLP, test set (n = 39)
 
-### 6.3 ROC-AUC
-| Model | ROC-AUC |
+| Class | Precision | Recall | F1-score | Support |
+|---|---|---|---|---|
+| healthy | 0.9000 | 0.9000 | 0.9000 | 10 |
+| Parkinson's | 0.9655 | 0.9655 | 0.9655 | 29 |
+| **Accuracy** | | | **0.9487** | **39** |
+| Macro avg | 0.9328 | 0.9328 | 0.9328 | 39 |
+| Weighted avg | 0.9487 | 0.9487 | 0.9487 | 39 |
+
+The confusion matrix is 9 true healthy, 1 false Parkinson's, 1 false healthy and 28 true Parkinson's. Two test recordings are misclassified in total (37/39 correct).
+
+![Confusion matrix, MLP, test set](figures/confusion-matrix.png)
+
+![ROC curves on the held-out test set](figures/roc-curves.png)
+
+### Feature importance (Random Forest, all 22 features)
+
+| Feature | Importance |
 |---|---|
-| K-Nearest Neighbor | **0.9821** |
-Chart: `outputs/figures/roc_curve.png`.
+| PPE | 0.1468 |
+| spread1 | 0.0987 |
+| MDVP:Fo(Hz) | 0.0651 |
+| NHR | 0.0616 |
+| Jitter:DDP | 0.0525 |
+| MDVP:RAP | 0.0520 |
+| MDVP:Fhi(Hz) | 0.0508 |
+| MDVP:Flo(Hz) | 0.0486 |
+| MDVP:APQ | 0.0413 |
+| spread2 | 0.0390 |
+| Shimmer:APQ5 | 0.0380 |
+| D2 | 0.0336 |
+| RPDE | 0.0330 |
+| Shimmer:APQ3 | 0.0301 |
+| MDVP:PPQ | 0.0287 |
+| MDVP:Jitter(Abs) | 0.0269 |
+| HNR | 0.0268 |
+| MDVP:Jitter(%) | 0.0266 |
+| MDVP:Shimmer | 0.0266 |
+| Shimmer:DDA | 0.0265 |
+| DFA | 0.0253 |
+| MDVP:Shimmer(dB) | 0.0213 |
 
-### 6.4 Feature importance
-Full table: `outputs/tables/feature_importance.csv`. Chart: `outputs/figures/feature_importance.png`.
-| Rank | Feature | Importance |
-|---|---|---|
-| 1 | spread1 | 0.122 |
-| 2 | ppe | 0.12 |
-| 3 | mdvp_fo_hz | 0.0976 |
-| 4 | mdvp_fhi_hz | 0.0745 |
-| 5 | mdvp_flo_hz | 0.0561 |
-| 6 | spread2 | 0.0515 |
-| 7 | mdvp_rap | 0.0462 |
-| 8 | d2 | 0.0401 |
-| 9 | jitter_ddp | 0.0397 |
-| 10 | hnr | 0.036 |
+PPE and spread1 — both nonlinear-dynamics features — lead the ranking, matching their top correlations with status (0.531 and 0.565). No single feature dominates; the top two together carry 0.2455 of importance, and the remaining 20 features share the rest fairly evenly.
 
-### 6.5 Learning curve
-Full table: `outputs/tables/learning_curve.csv`.
-| Training examples | Training F1 | Validation F1 |
-|---|---|---|
-| 10 | 1.0000 | 0.7864 |
-| 33 | 1.0000 | 0.8441 |
-| 57 | 1.0000 | 0.8422 |
-| 80 | 1.0000 | 0.8683 |
-| 104 | 1.0000 | 0.8728 |
+![Random Forest feature importance](figures/feature-importance.png)
 
----
-## 7. Graphs and tables
-All files are generated by running the notebook. Figures are PNG (150 dpi); tables are CSV.
-### Figures — `outputs/figures/` (35 files)
-| File | Content |
-|---|---|
-| `confusion_matrix.png` | Confusion matrix (test set) |
-| `confusion_matrix_decision_tree.png` | Confusion matrix for one model (test set) |
-| `confusion_matrix_knn.png` | Confusion matrix for one model (test set) |
-| `confusion_matrix_logistic_regression.png` | Confusion matrix for one model (test set) |
-| `confusion_matrix_random_forest.png` | Confusion matrix for one model (test set) |
-| `confusion_matrix_svm.png` | Confusion matrix for one model (test set) |
-| `decision_tree.png` | Decision tree diagram |
-| `eda05_target_balance.png` | Target balance chart |
-| `eda06_missing.png` | Missing values per column |
-| `eda08_histograms.png` | Histograms of numeric features |
-| `eda09_boxplots.png` | Boxplots and outliers |
-| `eda11_correlation_heatmap.png` | Correlation heatmap |
-| `eda12_mdvp_fo_hz_by_target.png` | Feature distribution by target |
-| `eda13_mdvp_fhi_hz_by_target.png` | Feature distribution by target |
-| `eda14_mdvp_flo_hz_by_target.png` | Feature distribution by target / scatter |
-| `eda15_mdvp_fo_hz_vs_mdvp_fhi_hz.png` | Scatter plot by target / top words |
-| `eda16_mdvp_flo_hz_vs_mdvp_jitter_in_percent.png` | Scatter plot by target |
-| `eda17_mdvp_fo_hz_box_by_target.png` | Boxplot by target |
-| `eda18_mdvp_fhi_hz_box_by_target.png` | Boxplot by target |
-| `eda20_pairplot.png` | Pair plot / density plot |
-| `eda21_mdvp_fo_hz_band_by_target.png` | Crosstab chart by target |
-| `eda22_mdvp_fhi_hz_band_by_target.png` | Crosstab chart by target |
-| `eda23_group_boxplots.png` | Grouped boxplots by target |
-| `eda24_spread1_band_by_target.png` | Crosstab / band chart by target |
-| `eda25_feature_target_corr.png` | Ranked feature-target association |
-| `eda26_mdvp_fo_hz_bands.png` | Target rate by band |
-| `eda27_mdvp_fhi_hz_bands.png` | Target rate by band |
-| `eda28_mdvp_flo_hz_bands.png` | Target rate by band |
-| `eda29_spread1_bands.png` | Target rate by band |
-| `eda30_rates_by_target.png` | Target rate by group |
-| `feature_importance.png` | Feature importance (top 20) |
-| `learning_curve_rf.png` | Learning curve |
-| `mlp_loss_curve.png` | Neural network training loss |
-| `model_metrics_bar.png` | Model metrics comparison bar chart |
-| `roc_curve.png` | ROC curve |
-### Tables — `outputs/tables/` (30 files)
-| File | Content |
-|---|---|
-| `classification_report.csv` | Precision, recall, F1 per class |
-| `classification_report_decision_tree.csv` | Precision, recall, F1 per class for one model |
-| `classification_report_k-nearest_neighbor.csv` | Precision, recall, F1 per class for one model |
-| `classification_report_logistic_regression.csv` | Precision, recall, F1 per class for one model |
-| `classification_report_neural_network_mlp.csv` | Precision, recall, F1 per class for one model |
-| `classification_report_random_forest.csv` | Precision, recall, F1 per class for one model |
-| `classification_report_support_vector_machine_linear.csv` | Precision, recall, F1 per class for one model |
-| `correlation_matrix.csv` | Feature correlation / association matrix |
-| `cv_table.csv` | Cross-validation accuracy per fold |
-| `dataset_summary.csv` | Descriptive statistics |
-| `dtypes.csv` | Column names, types, non-null counts, unique counts |
-| `duplicates_unique.csv` | Unique values per column |
-| `eda21_mdvp_fo_hz_band_by_target.csv` | Crosstab by target (row percentages) |
-| `eda22_mdvp_fhi_hz_band_by_target.csv` | Crosstab by target (row percentages) |
-| `eda24_spread1_band_by_target.csv` | Crosstab / band table by target |
-| `eda25_feature_target_corr.csv` | Ranked feature-target association |
-| `eda26_mdvp_fo_hz_bands.csv` | Counts and target rate by band |
-| `eda27_mdvp_fhi_hz_bands.csv` | Counts and target rate by band |
-| `eda28_mdvp_flo_hz_bands.csv` | Counts and target rate by band |
-| `eda29_spread1_bands.csv` | Counts and target rate by band |
-| `eda30_rates_by_target.csv` | Target rate by group |
-| `feature_importance.csv` | Feature importance (or top TF-IDF terms) |
-| `group_means_by_target.csv` | Group means (or rates) by target |
-| `head.csv` | First 10 rows |
-| `learning_curve.csv` | Training / validation F1 by training-set size |
-| `missing_zero_counts.csv` | Missing values and zero counts per column |
-| `model_comparison.csv` | Accuracy, precision, recall, F1, ROC-AUC per model |
-| `outliers_iqr.csv` | IQR outlier counts per feature |
-| `tail.csv` | Last 10 rows |
-| `target_distribution.csv` | Target counts and percentages |
-### Other files in this folder
-| File | Content |
-|---|---|
-| `parkinson-disease-prediction.ipynb` | **The notebook** — 94 code cells, 0 markdown cells, executed, no errors |
-| `data/parkinsons.csv` | The dataset (195 rows) |
-| `REPORT.md` | This report |
-| `README.md` | Short README with how to run and the results table |
-| `outputs/models/run_summary.txt` | One-page run summary |
----
-## 8. Limitations
-1. Tiny data: 195 rows, test set n=39. One patient changing sides moves accuracy by about 2.6 points.
-2. Random Forest and the Decision Tree carry no seed in this notebook, so a re-run can shift their scores slightly.
-3. The sensitivity/specificity printout in the baseline code swaps the false-positive and false-negative counts (cm[0,1] is a false positive, cm[1,0] a false negative); the accuracy, precision, recall and F1 numbers in Section 5 are unaffected.
-4. The neural network is an sklearn MLP here, not the baseline framework’s network: same layer sizes, but no dropout layers and early stopping on a slice of the training data instead of the test set.
-5. Voice measurements from one small study do not generalise to other clinics or recording setups without external validation.
-6. Not a medical device. This is a learning notebook and must not be used to diagnose or to make treatment decisions.
----
-## 9. How to run
-```bash
-# 1. Go to this folder
-cd 30-parkinson-disease-prediction
-# 2. Use the project Python environment
-~/workspace/venv_nb/bin/python -m nbconvert --to notebook --execute \
-parkinson-disease-prediction.ipynb \
---output parkinson-disease-prediction.ipynb \
---ExecutePreprocessor.timeout=1800
-```
-The notebook reads `data/parkinsons.csv` (shipped in this folder). Running it regenerates all files under `outputs/figures/` and `outputs/tables/`.
+## 8. Validation
+
+- **Cross-validation:** 5-fold stratified CV on the 156 training rows only. The MLP leads with CV accuracy 0.9038 and CV ROC-AUC 0.9643; XGBoost and Random Forest tie at CV accuracy 0.8976. CV accuracy sits 0.045 below the MLP's test accuracy (0.9487), which is expected on a 39-row test set where one row is 2.6% — the CV number is the more stable estimate of generalisation.
+- **Train/test gap:** MLP train 1.0000, test 0.9487, gap 0.0513. XGBoost gap 0.0513, Random Forest gap 0.0769, Logistic Regression gap −0.0577 (test above train), SVM (RBF) gap −0.0321. The three tree/neural models reach train accuracy 1.0000, which is a memorisation flag on 156 training rows — but their test and CV accuracies stay high, so the gap is modest rather than a collapse.
+- **Overfit / underfit verdict:** mild overfitting for the MLP, XGBoost and Random Forest (train 1.0000 vs CV ~0.90), no underfitting anywhere — even Logistic Regression, the weakest model, reaches test accuracy 0.9231 and ROC-AUC 0.9241. The learning curve's final validation accuracy is 0.9488, close to the test accuracy of 0.9487, which supports the test result rather than contradicting it.
+- **Honest reading of 0.9487:** the test set has 39 rows. One recording is 2.6% of test accuracy, so the difference between the MLP (37/39) and the three 0.9231 models (36/39) is a single recording. The ranking between the top two models is therefore decided by ROC-AUC and CV, not by a one-row accuracy gap — and the report says so. The 0.9487 is real under this protocol, but it is a 37-of-39 result, not a large-sample claim.
+- **Recording-level split, not person-level:** the split is a stratified random split of recordings. The `name` column shows the same subject contributing several recordings (for example `phon_R01_S01_1` … `phon_R01_S01_6`), and the split does not group by subject, so recordings from the same person can appear on both sides. The reported accuracy therefore measures performance on new recordings, not strictly on new people; a subject-grouped split is listed in Section 10.
+- **Predicted probabilities:** the best model's mean predicted probability of Parkinson's on the test set is 0.7447; 74.36% of test rows score at or above 0.50 and 66.67% score at or above 0.90, matching the 75.4% Parkinson's prevalence in the data.
+- **Data quality:** 0 missing values and 0 exact duplicate rows; cleaning removed only the identifier column.
+
+![Learning curve — MLP (accuracy)](figures/learning-curve.png)
+
+## 9. Final prediction demo
+
+The last notebook cell runs the best model (MLP, test accuracy 0.9487) live on 3 held-out test rows chosen at random with seed 42, with the true label next to each prediction:
+
+| Row | Predicted | True | Verdict |
+|---|---|---|---|
+| 1 | healthy | Parkinson's | **WRONG** |
+| 2 | Parkinson's | Parkinson's | CORRECT |
+| 3 | healthy | healthy | CORRECT |
+
+**Correct: 2 / 3.** Sample 1 is a miss: a Parkinson's recording the MLP called healthy. That is the honest result — the demo is not 3/3, and the single miss is exactly the kind of error the recall of 0.9655 (one Parkinson's recording missed out of 29 in the full test set) describes.
+
+## 10. Future plan
+
+1. **Subject-grouped split:** split by person (from the recording identifier) instead of by recording, so no subject appears on both sides, and report how much accuracy drops — that is the true unseen-person estimate.
+2. **More recordings:** 195 rows is small; more speakers would narrow the wide uncertainty around every number here and let the MLP's capacity be used without the train-accuracy-1.0000 memorisation flag.
+3. **Regularisation study:** for the MLP, try smaller hidden layers, stronger weight decay and early stopping, and compare CV accuracy against the current (32, 16) network.
+4. **Threshold tuning:** SVM (RBF) already reaches Parkinson's recall 1.0000; tune the MLP's decision threshold on the training folds for a screening use-case where missing a case costs more than a false alarm.
+5. **Feature pruning:** drop the lowest-importance features and re-check CV and test accuracy; the importance table is flat enough that a smaller feature set may perform the same.
+6. **Calibration:** check whether the MLP's predicted probabilities are calibrated before using them as risk scores.
+
+## 11. References
+
+- Parkinson's voice measurements — 195 sustained-vowel recordings, 22 acoustic features, target `status` (data provenance; the file used here is shipped as the local CSV alongside the notebook).
+- Scikit-learn — MLPClassifier, RandomForestClassifier, SVC, LogisticRegression, StratifiedKFold cross-validation, learning curves, classification metrics.
+- XGBoost — gradient-boosted trees (XGBClassifier).
+- NumPy / pandas / Matplotlib / Seaborn — numerical work, data handling and figures.
+
+## 12. Reproducibility
+
+- **Notebook:** `30-parkinson-disease-prediction-github.ipynb` — 30 code cells, all executed with stored outputs (execution counts 1–30, 0 errors). Run top to bottom; it regenerates `results_summary.csv` from the data CSV.
+- **File needed in the same folder:** `parkinsons.csv` (195 rows, 24 columns). The notebook loads the local file only — no download step and no external data path.
+- **Environment:** Python 3.12.3; NumPy, pandas, Matplotlib, Seaborn, scikit-learn, XGBoost. Random seeds are fixed (`random_state=42`) for the split, cross-validation folds, the forest, XGBoost, SVM and the MLP, and for the demo sampling, so a rerun gives the same numbers.
+- **Split rule (exact):** stratified 80/20 train/test split, `random_state=42`. Train 156 rows (118 Parkinson's), test 39 rows (29 Parkinson's).
+- **Expected outputs:** MLP test accuracy 0.9487 with precision/recall/F1 0.9655, ROC-AUC 0.9862 and CV accuracy 0.9038; XGBoost test accuracy 0.9487; Random Forest, SVM (RBF) and Logistic Regression test accuracy 0.9231; final demo 2/3 CORRECT (sample 1 wrong).
+- **Figures:** all figures in `figures/` are the notebook's own stored plot outputs, extracted unchanged.
